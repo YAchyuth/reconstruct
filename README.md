@@ -2,9 +2,9 @@
 
 Turns photos of a home into a photorealistic 3D model you can walk through in a browser, and compares the methods for building it.
 
-- **`docs/`**: the walkthrough of a New York apartment (990 photos, 7 rooms, guided tour)
-- **`docs/compare/`**: every method side by side, with a slider against the real photo
-- **`model-comparison/`**: the code and results behind that comparison
+- `docs/`: the walkthrough of a New York apartment (990 photos, 7 rooms, guided tour)
+- `docs/compare/`: every method side by side, with a slider against the real photo
+- `model-comparison/`: the code and results behind that comparison
 
 ## See it
 
@@ -51,8 +51,8 @@ Rows named "... cameras + 3DGS" worked out the camera positions themselves. All 
 | VGGT | 8.3 cm | 19% | 3 min |
 | MapAnything | 10.2 cm | 18% | 3 min |
 
-**Limits.** This is one apartment. The reference cameras came from COLMAP, which favours COLMAP-style methods. The four
-feed-forward models can't take 990 photos at once on 24 GB, so each ran on overlapping groups of 64 photos that
+Limits: this is one apartment. The reference cameras came from COLMAP, which favours COLMAP-style methods. The four
+feed-forward models cannot take 990 photos at once on 24 GB, so each ran on overlapping groups of 64 photos that
 `fuse.py` joins. That joining step was improved after seeing an early Depth Anything 3 score, then applied equally to all four.
 ALIKED + LightGlue compared fewer photo pairs than COLMAP and GLOMAP did.
 
@@ -80,14 +80,15 @@ python make_tour.py --data data/nyc --run runs/final --home homes/nyc.json --nam
 | `make_tour.py` | Levels the floor, sets real-world scale, finds walls, draws the floor plan, plans the guided route |
 | `homes/*.json` | Title, credit and room list for each home. `photo` is the photo number whose view opens the room |
 
-## Lessons
+## Notes on training
 
-- **Scale matters.** The trainer shrinks every scene to about one room. In a whole home that makes 1 unit about 5.6 m,
-  splats grow into giant blobs and nothing is learned. `world_scale.txt` undoes it, so 1 unit is about 1 m.
-- **Zip-NeRF needs the same care.** Its default near limit of 0.2 meant about 1.9 m here, so it ignored most of each room
+- The trainer scales every scene to about the size of one room. In a whole home, 1 unit then becomes about 5.6 m, the splats
+  grow very large and training fails. `world_scale.txt` undoes this, so 1 unit is about 1 m.
+- Zip-NeRF has the same problem. Its default near limit of 0.2 meant about 1.9 m here, so it ignored most of each room
   and scored 15.2. With 0.01 (about 9 cm) it scored 27.5.
-- **Low opacity penalty.** `--opacity_reg 0.002` instead of 0.01 raised the score from 26.1 to 27.2; it keeps blank walls and dark corners solid.
-- **More photos cost camera time, not training time.** Finding the cameras with GLOMAP took 0.9 min for 250 photos, 3.3 for 500,
+- A low opacity penalty helps. `--opacity_reg 0.002` instead of 0.01 raised the PSNR from 26.1 to 27.2 and keeps blank walls and
+  dark corners solid.
+- More photos lengthen the camera step but not the training. Finding the cameras with GLOMAP took 0.9 min for 250 photos, 3.3 for 500,
   7.6 for 750 and 12.1 for 990 (`model-comparison/timing-by-frames.csv`).
 
 ## Credits

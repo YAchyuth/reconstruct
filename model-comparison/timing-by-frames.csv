@@ -1,0 +1,16 @@
+n,step,seconds
+250,features,6.3
+990,features,23.7
+250,matching,21.1
+500,features,13.6
+500,matching,99.2
+750,features,17.9
+750,matching,237.9
+990,matching,393.1
+250,glomap,24.4
+500,glomap,85.5
+750,glomap,200.9
+990,glomap,309.2
+217,da3points,37.2
+433,da3points,55.1
+866,da3points,91.0

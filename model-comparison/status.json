@@ -1,0 +1,146 @@
+{
+ "gs-mcmc": {
+  "state": "done",
+  "gpu": "1",
+  "start": "12-23 00:11",
+  "minutes": 14.7
+ },
+ "cam-vggt": {
+  "state": "done",
+  "gpu": "0",
+  "start": "12-23 00:21",
+  "minutes": 4.6
+ },
+ "cam-da3": {
+  "state": "done",
+  "gpu": "0",
+  "start": "12-23 00:26",
+  "minutes": 3.7
+ },
+ "cam-pi3x": {
+  "state": "done",
+  "gpu": "1",
+  "start": "12-23 00:26",
+  "minutes": 4.7
+ },
+ "cam-mapanything": {
+  "state": "done",
+  "gpu": "0",
+  "start": "12-23 00:29",
+  "minutes": 4.3
+ },
+ "e2e-da3": {
+  "state": "done",
+  "gpu": "1",
+  "start": "12-23 00:30",
+  "minutes": 13.0
+ },
+ "e2e-vggt": {
+  "state": "done",
+  "gpu": "0",
+  "start": "12-23 00:34",
+  "minutes": 13.3
+ },
+ "cam-glomap": {
+  "state": "done",
+  "gpu": "1",
+  "start": "12-23 00:44",
+  "minutes": 6.5
+ },
+ "e2e-pi3x": {
+  "state": "done",
+  "gpu": "0",
+  "start": "12-23 00:47",
+  "minutes": 13.4
+ },
+ "e2e-mapanything": {
+  "state": "done",
+  "gpu": "1",
+  "start": "12-23 00:50",
+  "minutes": 13.1
+ },
+ "nerfacto": {
+  "state": "done",
+  "gpu": "0",
+  "start": "12-23 01:02",
+  "minutes": 9.3
+ },
+ "instant-ngp": {
+  "state": "done",
+  "gpu": "1",
+  "start": "12-23 01:04",
+  "minutes": 15.3
+ },
+ "e2e-glomap": {
+  "state": "done",
+  "gpu": "1",
+  "start": "12-23 01:19",
+  "minutes": 12.6
+ },
+ "gs-default": {
+  "state": "done",
+  "gpu": "0",
+  "start": "12-23 01:24",
+  "minutes": 6.8
+ },
+ "2dgs": {
+  "state": "done",
+  "gpu": "0",
+  "start": "12-23 01:31",
+  "minutes": 11.7
+ },
+ "cam-colmap": {
+  "state": "done",
+  "gpu": "cpu",
+  "start": "12-23 09:21",
+  "minutes": 18.0
+ },
+ "zipnerf": {
+  "state": "done",
+  "gpu": "0",
+  "start": "12-23 09:21",
+  "minutes": 90.7
+ },
+ "da3-points": {
+  "state": "done",
+  "gpu": "1",
+  "start": "12-23 09:21",
+  "minutes": 1.6
+ },
+ "gs-da3init": {
+  "state": "done",
+  "gpu": "1",
+  "start": "12-23 09:23",
+  "minutes": 14.9
+ },
+ "nerfacto-big": {
+  "state": "done",
+  "gpu": "1",
+  "start": "12-23 09:38",
+  "minutes": 5.5
+ },
+ "cam-aliked": {
+  "state": "done",
+  "gpu": "cpu",
+  "start": "12-23 09:39",
+  "minutes": 16.8
+ },
+ "gs-da3init-60k": {
+  "state": "done",
+  "gpu": "1",
+  "start": "12-23 09:43",
+  "minutes": 28.1
+ },
+ "e2e-colmap": {
+  "state": "done",
+  "gpu": "1",
+  "start": "12-23 10:11",
+  "minutes": 12.5
+ },
+ "e2e-aliked": {
+  "state": "done",
+  "gpu": "1",
+  "start": "12-23 10:24",
+  "minutes": 12.0
+ }
+}

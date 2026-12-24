@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>3D model comparison</title><link rel="icon" href="data:,">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0f1513);--ink:light-dark(#0f1a17,#eef4f0);--dim:light-dark(#51605a,#a7b5ae);--line:light-dark(#d5ddd8,#2c3733);--bar:light-dark(#0b6b57,#4fc3a4);--soft:light-dark(#e8f3ee,#1a2723);--bad:light-dark(#b3382c,#ff8f80)}
+*{box-sizing:border-box;min-width:0}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,sans-serif}
+main{max-width:1180px;margin:auto;padding:28px max(20px,3vw) 64px}h1{font-size:34px;line-height:1.1;margin:0 0 8px}h2{font-size:23px;margin:44px 0 4px}p{margin:0 0 14px;max-width:72ch;color:var(--dim)}
+#pair{position:relative;border-radius:10px;overflow:hidden;background:var(--soft);aspect-ratio:1114/634;touch-action:pan-y;user-select:none}
+#pair img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none}#top{clip-path:inset(0 calc(100% - var(--x,50%)) 0 0)}
+#pair::after{content:"";position:absolute;top:0;bottom:0;left:var(--x,50%);width:3px;margin-left:-1px;background:#fff;box-shadow:0 0 6px #0008}
+#pair b{position:absolute;top:10px;padding:4px 10px;border-radius:6px;background:#000a;color:#fff;font-size:14px;font-weight:600}#la{left:10px}#lb{right:10px}
+.ctl{display:flex;flex-wrap:wrap;gap:10px 16px;margin:12px 0;align-items:end}label{font-size:14px;color:var(--dim);display:grid;gap:3px}select,button{font:inherit;min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);cursor:pointer}
+.wrap{overflow-x:auto}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}th,td{text-align:right;padding:9px 10px;border-bottom:1px solid var(--line);white-space:nowrap}th{font-size:14px;color:var(--dim);font-weight:500}th:first-child,td:first-child{text-align:left}td small{display:block;color:var(--dim);white-space:normal;max-width:44ch}
+.b{display:inline-block;height:10px;border-radius:3px;background:var(--bar);vertical-align:middle;margin-right:8px}tr.best td{background:var(--soft)}
+#jobs span{display:inline-block;margin:0 6px 6px 0;padding:4px 10px;border-radius:6px;background:var(--soft);font-size:14px}#jobs .failed,#jobs .skipped{color:var(--bad)}#jobs .running{outline:2px solid var(--bar)}#jobs .waiting{opacity:.55}
+:focus-visible{outline:3px solid var(--bar);outline-offset:2px}
+</style></head><body><main>
+<h1>Which model builds the best home?</h1>
+<p id="sum">Loading results.</p>
+<div id="pair" aria-label="Drag to compare two pictures"><img id="bot" alt=""><img id="top" alt=""><b id="la"></b><b id="lb"></b></div>
+<div class="ctl"><label>Left<select id="A"></select></label><label>Right<select id="B"></select></label><button id="prev">Previous view</button><button id="next">Next view</button></div>
+<h2>Finished home</h2><p>Every model was scored on the same 124 photos, which it never saw in training. PSNR and SSIM: higher is better. LPIPS: lower is better, and closest to what people notice.</p>
+<div class="wrap"><table id="pics"></table></div>
+<h2>Finding the cameras</h2><p>How closely each model worked out where the 990 photos were taken, against the positions supplied with the dataset. Those came from COLMAP, which gives the COLMAP-style methods a head start.</p>
+<div class="wrap"><table id="cams"></table></div>
+<h2>Progress</h2><div id="jobs"></div>
+<p id="note">Photos: <a href="https://smerf-3d.github.io/">Zip-NeRF dataset</a>, Google Research, CC BY 4.0. The Depth Anything 3 and Pi3X weights used here are for non-commercial use.</p>
+</main><script type="module">
+const $=i=>document.getElementById(i),get=f=>fetch(f+"?"+Date.now()).then(r=>r.ok?r.json():{}).catch(()=>({}));
+const L={"gs-da3init-60k":["3DGS + Depth Anything 3 start points, 60k","Known cameras, denser starting points, longer training"],photo:["Real photo",""],"best-60k":["3DGS, saved apartment settings","Splats that learn where to add detail (MCMC), 60k steps"],"gs-mcmc":["3DGS (MCMC)","Same as above, 30k steps"],"gs-default":["3DGS (original)","The original rule for adding detail"],"gs-da3init":["3DGS + Depth Anything 3 start","Depth Anything 3 fills in blank walls before training"],"2dgs":["2D Gaussian Splatting","Flat discs instead of blobs; better surfaces"],nerfacto:["NeRF (nerfacto)","NeRFStudio's standard NeRF"],"nerfacto-big":["NeRF (nerfacto-big)","Larger, slower version"],"instant-ngp":["NeRF (Instant-NGP)","Fast hash-grid NeRF"],zipnerf:["Zip-NeRF","High-quality NeRF, very slow"],
+"e2e-colmap":["COLMAP cameras + 3DGS","Whole pipeline from photos only"],"e2e-glomap":["GLOMAP cameras + 3DGS","Whole pipeline from photos only"],"e2e-aliked":["ALIKED cameras + 3DGS","Whole pipeline from photos only"],"e2e-vggt":["VGGT cameras + 3DGS","Whole pipeline from photos only"],"e2e-da3":["Depth Anything 3 cameras + 3DGS","Whole pipeline from photos only"],"e2e-pi3x":["Pi3X cameras + 3DGS","Whole pipeline from photos only"],"e2e-mapanything":["MapAnything cameras + 3DGS","Whole pipeline from photos only"]};
+const C={colmap:["COLMAP","Classical SfM with SIFT features"],glomap:["GLOMAP","Solves all cameras at once"],aliked:["COLMAP + ALIKED + LightGlue","Learned features, classical solver"],vggt:["VGGT","Meta"],da3:["Depth Anything 3 Giant","ByteDance"],pi3x:["Pi3X",""],mapanything:["MapAnything","Meta"]};
+const el=(t,x,c)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;return e};
+function table(id,head,rows){const t=$(id);t.replaceChildren();const h=el("tr");head.forEach(x=>h.append(el("th",x)));t.append(h);rows.forEach((r,i)=>{const tr=el("tr",null,i?"":"best");r.forEach((v,k)=>{const d=el("td");if(!k){d.append(el("span",v[0]));if(v[1])d.append(el("small",v[1]))}else if(v&&v.bar!=null){const b=el("i",null,"b");b.style.width=v.bar+"px";d.append(b,v.t)}else d.textContent=v??"–";tr.append(d)});t.append(tr)})}
+let view=0,known="";
+function show(){const a=$("A").value,b=$("B").value;$("top").src=`img/${a}/${view}.jpg`;$("bot").src=`img/${b}/${view}.jpg`;$("la").textContent=(L[a]||[a])[0];$("lb").textContent=(L[b]||[b])[0]}
+async function load(){const[r,s,q]=await Promise.all([get("results.json"),get("status.json"),get("queue.json")]);
+const p=Object.entries(r.pictures||{}).filter(([k])=>!k.startsWith("t-")).sort((a,b)=>b[1].psnr-a[1].psnr),c=Object.entries(r.cameras||{}).sort((a,b)=>b[1].within_5cm_2deg-a[1].within_5cm_2deg||a[1].median_cm-b[1].median_cm);
+table("pics",["Model","PSNR","SSIM","LPIPS","Training time"],p.map(([k,v])=>[L[k]||[k],{bar:Math.max(2,(v.psnr-14)*7),t:v.psnr.toFixed(2)},v.ssim.toFixed(3),v.lpips.toFixed(3),v.minutes?Math.round(v.minutes)+" min":"–"]));
+table("cams",["Model","Within 5 cm and 2°","Typical error","Typical angle error","Photos placed","Time"],c.map(([k,v])=>[C[k]||[k],{bar:Math.max(2,v.within_5cm_2deg*110),t:Math.round(v.within_5cm_2deg*100)+"%"},v.median_cm<100?v.median_cm.toFixed(1)+" cm":(v.median_cm/100).toFixed(1)+" m",v.median_deg.toFixed(2)+"°",v.photos_placed+" of "+v.photos_total,Math.round(v.minutes)+" min"]));
+const J=Array.isArray(q)?q:[],n=J.filter(j=>s[j.id]?.state==="done").length;$("jobs").replaceChildren(...J.map(j=>{const t=s[j.id]?.state||"waiting";return el("span",`${j.id}: ${t}`,t)}));
+$("sum").textContent=p.length?`Best so far: ${(L[p[0][0]]||p[0])[0]}, PSNR ${p[0][1].psnr.toFixed(2)}. ${n} of ${J.length} jobs finished.`:`${n} of ${J.length} jobs finished. Results appear here as they come in.`;
+const ks=["photo",...p.map(x=>x[0])];if(ks.join()!==known){const a=$("A").value||ks[1]||"photo",b=$("B").value||"photo";known=ks.join();for(const i of["A","B"])$(i).replaceChildren(...ks.map(k=>new Option((L[k]||[k])[0],k)));$("A").value=a;$("B").value=b;if(p.length)show()}}
+$("A").onchange=$("B").onchange=show;$("next").onclick=()=>{view=(view+1)%10;show()};$("prev").onclick=()=>{view=(view+9)%10;show()};
+const P=$("pair"),mv=e=>{const b=P.getBoundingClientRect();P.style.setProperty("--x",Math.max(0,Math.min(100,(e.clientX-b.left)/b.width*100))+"%")};P.onpointerdown=e=>{P.setPointerCapture(e.pointerId);mv(e)};P.onpointermove=e=>{if(e.buttons||e.pointerType==="mouse")mv(e)};
+load();setInterval(load,30000);
+</script></body></html>

@@ -1,0 +1,61 @@
+diff --git a/configs/home.gin b/configs/home.gin
+new file mode 100644
+index 0000000..6f1d101
+--- /dev/null
++++ b/configs/home.gin
+@@ -0,0 +1,15 @@
++Config.exp_name = 'test'
++Config.dataset_loader = 'llff'
++Config.near = 0.01
++Config.far = 1e6
++Config.factor = 4
++
++Model.raydist_fn = 'power_transformation'
++Model.opaque_background = True
++
++PropMLP.disable_density_normals = True
++PropMLP.disable_rgb = True
++PropMLP.grid_level_dim = 1
++
++NerfMLP.disable_density_normals = True
++
+diff --git a/extensions/cuda/setup.py b/extensions/cuda/setup.py
+index 55773fd..12ae478 100644
+--- a/extensions/cuda/setup.py
++++ b/extensions/cuda/setup.py
+@@ -5,12 +5,12 @@ from torch.utils.cpp_extension import BuildExtension, CUDAExtension
+ _src_path = os.path.dirname(os.path.abspath(__file__))
+ 
+ nvcc_flags = [
+-    '-O3', '-std=c++14',
++    '-O3', '-std=c++17',
+     '-U__CUDA_NO_HALF_OPERATORS__', '-U__CUDA_NO_HALF_CONVERSIONS__', '-U__CUDA_NO_HALF2_OPERATORS__',
+ ]
+ 
+ if os.name == "posix":
+-    c_flags = ['-O3', '-std=c++14']
++    c_flags = ['-O3', '-std=c++17']
+ elif os.name == "nt":
+     c_flags = ['/O2', '/std:c++17']
+ 
+diff --git a/zipnerf_ns/zipnerf_config.py b/zipnerf_ns/zipnerf_config.py
+index 5635d5f..cccf3fe 100644
+--- a/zipnerf_ns/zipnerf_config.py
++++ b/zipnerf_ns/zipnerf_config.py
+@@ -5,6 +5,7 @@ Define your custom method here that registers with Nerfstudio CLI.
+ """
+ 
+ from __future__ import annotations
++from pathlib import Path
+ 
+ from zipnerf_ns.zipnerf_datamanager import (
+     ZipNerfDataManagerConfig,
+@@ -34,7 +35,7 @@ zipnerf_method = MethodSpecification(
+         log_gradients=False,
+         pipeline=ZipNerfPipelineConfig(
+             datamanager=ZipNerfDataManagerConfig(
+-                dataparser=ColmapDataParserConfig(downscale_factor=4,orientation_method="up",center_method="poses", colmap_path="sparse/0"),
++                dataparser=ColmapDataParserConfig(downscale_factor=4,orientation_method="up",center_method="poses", colmap_path=Path("sparse/0")),
+                 train_num_rays_per_batch=8192,
+                 eval_num_rays_per_batch=8192,
+             ),

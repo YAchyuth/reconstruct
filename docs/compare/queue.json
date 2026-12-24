@@ -1,0 +1,289 @@
+[
+ {
+  "id": "zipnerf",
+  "run": [
+   "zipnerf",
+   "zipnerf",
+   "--max-num-iterations",
+   "50000",
+   "--optimizers.model.scheduler.max-steps",
+   "50000",
+   "--pipeline.model.eval-num-rays-per-chunk",
+   "8192",
+   "--pipeline.model.gin-file",
+   "configs/home.gin"
+  ],
+  "limit": 420
+ },
+ {
+  "id": "gs-da3init-60k",
+  "run": [
+   "gs",
+   "gs-da3init-60k",
+   "runs/data-da3init",
+   "60000",
+   "4000000",
+   "mcmc",
+   "--opacity_reg",
+   "0.001"
+  ],
+  "after": [
+   "da3-points"
+  ]
+ },
+ {
+  "id": "cam-vggt",
+  "run": [
+   "ff",
+   "vggt"
+  ]
+ },
+ {
+  "id": "cam-da3",
+  "run": [
+   "ff",
+   "da3"
+  ]
+ },
+ {
+  "id": "gs-mcmc",
+  "run": [
+   "gs",
+   "gs-mcmc",
+   "../data/nyc",
+   "30000",
+   "4000000",
+   "mcmc",
+   "--opacity_reg",
+   "0.001"
+  ]
+ },
+ {
+  "id": "cam-pi3x",
+  "run": [
+   "ff",
+   "pi3x"
+  ],
+  "file": "weights/Pi3X/model.safetensors"
+ },
+ {
+  "id": "cam-mapanything",
+  "run": [
+   "ff",
+   "mapanything"
+  ],
+  "file": "weights/map-anything/model.safetensors"
+ },
+ {
+  "id": "e2e-da3",
+  "run": [
+   "gs",
+   "e2e-da3",
+   "runs/data-da3",
+   "30000",
+   "4000000",
+   "mcmc",
+   "--opacity_reg",
+   "0.001"
+  ],
+  "after": [
+   "cam-da3"
+  ],
+  "file": "cams/da3.ok"
+ },
+ {
+  "id": "e2e-vggt",
+  "run": [
+   "gs",
+   "e2e-vggt",
+   "runs/data-vggt",
+   "30000",
+   "4000000",
+   "mcmc",
+   "--opacity_reg",
+   "0.001"
+  ],
+  "after": [
+   "cam-vggt"
+  ],
+  "file": "cams/vggt.ok"
+ },
+ {
+  "id": "cam-colmap",
+  "run": [
+   "colmap-map"
+  ],
+  "file": "runs/colmap/match.min",
+  "limit": 240,
+  "cpu": true
+ },
+ {
+  "id": "cam-glomap",
+  "run": [
+   "glomap"
+  ],
+  "file": "runs/colmap/match.min",
+  "limit": 180
+ },
+ {
+  "id": "e2e-pi3x",
+  "run": [
+   "gs",
+   "e2e-pi3x",
+   "runs/data-pi3x",
+   "30000",
+   "4000000",
+   "mcmc",
+   "--opacity_reg",
+   "0.001"
+  ],
+  "after": [
+   "cam-pi3x"
+  ],
+  "file": "cams/pi3x.ok"
+ },
+ {
+  "id": "e2e-mapanything",
+  "run": [
+   "gs",
+   "e2e-mapanything",
+   "runs/data-mapanything",
+   "30000",
+   "4000000",
+   "mcmc",
+   "--opacity_reg",
+   "0.001"
+  ],
+  "after": [
+   "cam-mapanything"
+  ],
+  "file": "cams/mapanything.ok"
+ },
+ {
+  "id": "da3-points",
+  "run": [
+   "da3init"
+  ]
+ },
+ {
+  "id": "gs-da3init",
+  "run": [
+   "gs",
+   "gs-da3init",
+   "runs/data-da3init",
+   "30000",
+   "4000000",
+   "mcmc",
+   "--opacity_reg",
+   "0.001"
+  ],
+  "after": [
+   "da3-points"
+  ]
+ },
+ {
+  "id": "nerfacto",
+  "run": [
+   "nerf",
+   "nerfacto",
+   "nerfacto",
+   "--max-num-iterations",
+   "30000",
+   "--pipeline.model.camera-optimizer.mode",
+   "off"
+  ]
+ },
+ {
+  "id": "instant-ngp",
+  "run": [
+   "nerf",
+   "instant-ngp",
+   "instant-ngp",
+   "--max-num-iterations",
+   "30000"
+  ]
+ },
+ {
+  "id": "cam-aliked",
+  "run": [
+   "aliked"
+  ],
+  "limit": 300,
+  "cpu": true
+ },
+ {
+  "id": "e2e-colmap",
+  "run": [
+   "gs",
+   "e2e-colmap",
+   "runs/data-colmap",
+   "30000",
+   "4000000",
+   "mcmc",
+   "--opacity_reg",
+   "0.001"
+  ],
+  "after": [
+   "cam-colmap"
+  ]
+ },
+ {
+  "id": "e2e-glomap",
+  "run": [
+   "gs",
+   "e2e-glomap",
+   "runs/data-glomap",
+   "30000",
+   "4000000",
+   "mcmc",
+   "--opacity_reg",
+   "0.001"
+  ],
+  "after": [
+   "cam-glomap"
+  ]
+ },
+ {
+  "id": "gs-default",
+  "run": [
+   "gs",
+   "gs-default",
+   "../data/nyc",
+   "30000",
+   "0",
+   "default"
+  ]
+ },
+ {
+  "id": "2dgs",
+  "run": [
+   "2dgs"
+  ],
+  "limit": 240
+ },
+ {
+  "id": "nerfacto-big",
+  "run": [
+   "nerf-score",
+   "nerfacto-big",
+   "78.8"
+  ],
+  "limit": 300
+ },
+ {
+  "id": "e2e-aliked",
+  "run": [
+   "gs",
+   "e2e-aliked",
+   "runs/data-aliked",
+   "30000",
+   "4000000",
+   "mcmc",
+   "--opacity_reg",
+   "0.001"
+  ],
+  "after": [
+   "cam-aliked"
+  ]
+ }
+]

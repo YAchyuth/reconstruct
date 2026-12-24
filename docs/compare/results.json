@@ -1,0 +1,272 @@
+{
+ "pictures": {
+  "best-60k": {
+   "psnr": 27.78,
+   "ssim": 0.8602,
+   "lpips": 0.268,
+   "photos": 124,
+   "minutes": 25.7,
+   "splats": "4000000",
+   "updated": "2026-12-23 00:08"
+  },
+  "gs-mcmc": {
+   "psnr": 27.28,
+   "ssim": 0.8516,
+   "lpips": 0.291,
+   "photos": 124,
+   "minutes": 14.4,
+   "splats": "4000000",
+   "updated": "2026-12-23 00:26"
+  },
+  "e2e-da3": {
+   "psnr": 20.77,
+   "ssim": 0.6879,
+   "lpips": 0.505,
+   "photos": 124,
+   "minutes": 12.8,
+   "splats": "4000000",
+   "updated": "2026-12-23 00:43"
+  },
+  "e2e-vggt": {
+   "psnr": 18.38,
+   "ssim": 0.6509,
+   "lpips": 0.63,
+   "photos": 124,
+   "minutes": 13.1,
+   "splats": "4000000",
+   "updated": "2026-12-23 00:47"
+  },
+  "e2e-pi3x": {
+   "psnr": 21.7,
+   "ssim": 0.7046,
+   "lpips": 0.46,
+   "photos": 124,
+   "minutes": 13.2,
+   "splats": "4000000",
+   "updated": "2026-12-23 01:00"
+  },
+  "e2e-mapanything": {
+   "psnr": 18.63,
+   "ssim": 0.6534,
+   "lpips": 0.632,
+   "photos": 124,
+   "minutes": 12.9,
+   "splats": "4000000",
+   "updated": "2026-12-23 01:04"
+  },
+  "nerfacto": {
+   "psnr": 25.22,
+   "ssim": 0.7608,
+   "lpips": 0.43,
+   "photos": 124,
+   "minutes": 7.0,
+   "updated": "2026-12-23 01:11"
+  },
+  "instant-ngp": {
+   "psnr": 24.85,
+   "ssim": 0.7521,
+   "lpips": 0.475,
+   "photos": 124,
+   "minutes": 8.7,
+   "updated": "2026-12-23 01:19"
+  },
+  "gs-default": {
+   "psnr": 26.21,
+   "ssim": 0.8265,
+   "lpips": 0.34,
+   "photos": 124,
+   "minutes": 6.6,
+   "splats": "1017076",
+   "updated": "2026-12-23 01:31"
+  },
+  "e2e-glomap": {
+   "psnr": 27.37,
+   "ssim": 0.855,
+   "lpips": 0.283,
+   "photos": 124,
+   "minutes": 12.3,
+   "splats": "4000000",
+   "updated": "2026-12-23 01:31"
+  },
+  "2dgs": {
+   "psnr": 25.56,
+   "ssim": 0.8235,
+   "lpips": 0.346,
+   "photos": 124,
+   "minutes": 11.5,
+   "updated": "2026-12-23 01:43"
+  },
+  "gs-da3init": {
+   "psnr": 27.52,
+   "ssim": 0.8572,
+   "lpips": 0.262,
+   "photos": 124,
+   "minutes": 14.6,
+   "splats": "4000000",
+   "updated": "2026-12-23 09:38"
+  },
+  "nerfacto-big": {
+   "psnr": 25.26,
+   "ssim": 0.7946,
+   "lpips": 0.348,
+   "photos": 124,
+   "minutes": 78.8,
+   "updated": "2026-12-23 09:43"
+  },
+  "gs-da3init-60k": {
+   "psnr": 27.82,
+   "ssim": 0.8606,
+   "lpips": 0.258,
+   "photos": 124,
+   "minutes": 27.9,
+   "splats": "4000000",
+   "updated": "2026-12-23 10:11"
+  },
+  "e2e-colmap": {
+   "psnr": 27.4,
+   "ssim": 0.8554,
+   "lpips": 0.281,
+   "photos": 124,
+   "minutes": 12.3,
+   "splats": "4000000",
+   "updated": "2026-12-23 10:24"
+  },
+  "e2e-aliked": {
+   "psnr": 24.97,
+   "ssim": 0.8118,
+   "lpips": 0.343,
+   "photos": 124,
+   "minutes": 11.8,
+   "splats": "4000000",
+   "updated": "2026-12-23 10:36"
+  },
+  "zipnerf": {
+   "psnr": 27.48,
+   "ssim": 0.8215,
+   "lpips": 0.324,
+   "photos": 124,
+   "minutes": 80.1,
+   "updated": "2026-12-23 10:52"
+  }
+ },
+ "cameras": {
+  "da3": {
+   "minutes": 2.1,
+   "focal_error_pct": 0.14,
+   "group_median_cm": 1.48,
+   "chain_only": {
+    "photos_placed": 990,
+    "photos_total": 990,
+    "median_cm": 21.78,
+    "p90_cm": 444.4,
+    "median_deg": 2.5,
+    "within_5cm_2deg": 0.2434,
+    "within_25cm_5deg": 0.5051
+   },
+   "photos_placed": 990,
+   "photos_total": 990,
+   "median_cm": 3.63,
+   "p90_cm": 14.1,
+   "median_deg": 0.646,
+   "within_5cm_2deg": 0.6899,
+   "within_25cm_5deg": 0.9192,
+   "updated": "2026-12-23 00:29"
+  },
+  "vggt": {
+   "minutes": 3.1,
+   "focal_error_pct": 0.74,
+   "group_median_cm": 3.93,
+   "chain_only": {
+    "photos_placed": 990,
+    "photos_total": 990,
+    "median_cm": 382.93,
+    "p90_cm": 1064.1,
+    "median_deg": 2.436,
+    "within_5cm_2deg": 0.1131,
+    "within_25cm_5deg": 0.4303
+   },
+   "photos_placed": 990,
+   "photos_total": 990,
+   "median_cm": 8.26,
+   "p90_cm": 311.3,
+   "median_deg": 1.62,
+   "within_5cm_2deg": 0.1949,
+   "within_25cm_5deg": 0.8091,
+   "updated": "2026-12-23 00:26"
+  },
+  "pi3x": {
+   "minutes": 3.2,
+   "focal_error_pct": -0.0,
+   "group_median_cm": 1.47,
+   "chain_only": {
+    "photos_placed": 990,
+    "photos_total": 990,
+    "median_cm": 35.27,
+    "p90_cm": 505.0,
+    "median_deg": 1.141,
+    "within_5cm_2deg": 0.3293,
+    "within_25cm_5deg": 0.4354
+   },
+   "photos_placed": 990,
+   "photos_total": 990,
+   "median_cm": 4.36,
+   "p90_cm": 13.3,
+   "median_deg": 0.425,
+   "within_5cm_2deg": 0.5949,
+   "within_25cm_5deg": 0.9697,
+   "updated": "2026-12-23 00:30"
+  },
+  "mapanything": {
+   "minutes": 2.6,
+   "focal_error_pct": -6.16,
+   "group_median_cm": 5.89,
+   "photos_placed": 990,
+   "photos_total": 990,
+   "median_cm": 10.21,
+   "p90_cm": 28.2,
+   "median_deg": 1.266,
+   "within_5cm_2deg": 0.1798,
+   "within_25cm_5deg": 0.8384,
+   "updated": "2026-12-23 00:34"
+  },
+  "glomap": {
+   "minutes": 12.06,
+   "pieces": 1,
+   "focal_error_pct": 0.0,
+   "photos_placed": 990,
+   "photos_total": 990,
+   "median_cm": 0.26,
+   "p90_cm": 0.4,
+   "median_deg": 0.023,
+   "within_5cm_2deg": 1.0,
+   "within_25cm_5deg": 1.0,
+   "updated": "2026-12-23 00:50"
+  },
+  "colmap": {
+   "minutes": 23.56,
+   "pieces": 1,
+   "focal_error_pct": 0.01,
+   "photos_placed": 990,
+   "photos_total": 990,
+   "median_cm": 0.14,
+   "p90_cm": 0.3,
+   "median_deg": 0.021,
+   "within_5cm_2deg": 0.999,
+   "within_25cm_5deg": 0.999,
+   "updated": "2026-12-23 09:39"
+  },
+  "aliked": {
+   "minutes": 29.91,
+   "pieces": 1,
+   "focal_error_pct": -0.01,
+   "photos_placed": 990,
+   "photos_total": 990,
+   "median_cm": 0.93,
+   "p90_cm": 849.1,
+   "median_deg": 0.079,
+   "within_5cm_2deg": 0.7697,
+   "within_25cm_5deg": 0.7697,
+   "updated": "2026-12-23 09:56"
+  }
+ }
+}
