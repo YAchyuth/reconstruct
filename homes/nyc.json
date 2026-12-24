@@ -1,0 +1,14 @@
+{
+  "title": "New York apartment",
+  "credit": "Photos: Zip-NeRF dataset by Google Research, CC BY 4.0",
+  "credit_url": "https://smerf-3d.github.io/",
+  "stops": [
+    {"label": "Hall", "photo": 150},
+    {"label": "Study", "photo": 16},
+    {"label": "Living room", "photo": 240},
+    {"label": "Main bedroom", "photo": 510},
+    {"label": "Piano room", "photo": 965},
+    {"label": "Kitchen", "photo": 600},
+    {"label": "Dining area", "photo": 725}
+  ]
+}

@@ -1,0 +1,31 @@
+diff --git a/examples/datasets/colmap.py b/examples/datasets/colmap.py
+index 1d75df9..c19a596 100644
+--- a/examples/datasets/colmap.py
++++ b/examples/datasets/colmap.py
+@@ -222,6 +222,10 @@ class Parser:
+         # Normalize the world space.
+         if normalize:
+             T1 = similarity_from_cameras(camtoworlds, no_rotation=True)
++            # Whole homes: undo the shrink-to-one-room scaling, so 1 unit is about 1 metre.
++            scale_file = os.path.join(data_dir, "world_scale.txt")
++            if os.path.exists(scale_file):
++                T1[:3, :] *= float(open(scale_file).read())
+             camtoworlds = transform_cameras(T1, camtoworlds)
+             points = transform_points(T1, points)
+             transform = T1
+diff --git a/examples/simple_trainer.py b/examples/simple_trainer.py
+index 3cdddeb..e8a760a 100644
+--- a/examples/simple_trainer.py
++++ b/examples/simple_trainer.py
+@@ -1085,7 +1085,10 @@ class Runner:
+                 metrics["ssim"].append(self.ssim(colors_p, pixels_p))
+                 metrics["lpips"].append(self.lpips(colors_p, pixels_p))
+                 if cfg.use_bilateral_grid:
+-                    cc_colors = color_correct(colors, pixels)
++                    try:
++                        cc_colors = color_correct(colors, pixels)
++                    except AssertionError:   # can't be fitted when a render is a flat colour
++                        cc_colors = colors
+                     cc_colors_p = cc_colors.permute(0, 3, 1, 2)  # [1, 3, H, W]
+                     metrics["cc_psnr"].append(self.psnr(cc_colors_p, pixels_p))
+                     metrics["cc_ssim"].append(self.ssim(cc_colors_p, pixels_p))

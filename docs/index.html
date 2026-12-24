@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>House tour</title>
+<link rel="icon" href="data:,">
+<style>
+:root{color-scheme:dark;--bg:#1b1f1d;--panel:#1b1f1de8;--ink:#f6f5f1;--dim:#bfc4bd;--go:#f2b84b}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;overflow:hidden;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif}
+#view{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}#view:active{cursor:grabbing}
+button,select{font:inherit;color:var(--ink);background:var(--panel);border:0;border-radius:8px;min-height:44px;padding:0 16px;cursor:pointer;white-space:nowrap}
+button:hover{background:#38403b}button:focus-visible,canvas:focus-visible,select:focus-visible{outline:3px solid var(--go);outline-offset:2px}
+button[aria-pressed=true],button[aria-current=true]{background:var(--go);color:#1b1f1d}
+#top{position:fixed;left:16px;top:16px;display:flex;gap:8px;align-items:center}
+#rooms{position:fixed;left:12px;right:12px;bottom:12px;display:flex;gap:8px;overflow-x:auto;padding:4px;scrollbar-width:none}
+#map{position:fixed;right:16px;top:16px;width:clamp(130px,26vw,270px);background:var(--panel);border-radius:10px;padding:8px;cursor:crosshair;display:block}
+#hint,#credit{position:fixed;font-size:14px;color:var(--dim);background:var(--panel);border-radius:8px;padding:8px 12px}
+#hint{left:16px;bottom:72px;transition:opacity .6s}#credit{right:16px;bottom:72px;font-size:13px;padding:5px 10px}#credit a{color:inherit}
+#msg{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:14px;padding:24px;text-align:center;background:var(--bg)}
+#msg h1{font-size:34px;line-height:1.1;margin:0;text-wrap:balance}#msg p{margin:0;max-width:46ch;color:var(--dim)}
+#fade{position:fixed;inset:0;background:var(--bg);opacity:0;pointer-events:none;transition:opacity .22s}
+progress{width:min(300px,70vw);accent-color:var(--go)}
+[hidden]{display:none!important}
+.touch{display:none;touch-action:none;user-select:none;-webkit-user-select:none}
+@media(pointer:coarse){.touch{display:block}}
+@media(max-width:640px){#credit{left:16px;right:auto}#hint{bottom:112px}#top{flex-wrap:wrap;max-width:52vw}}
+</style>
+<script type="importmap">
+{"imports":{"three":"./vendor/three.module.min.js","three/addons/postprocessing/Pass.js":"./vendor/postprocessing/Pass.js","@sparkjsdev/spark":"./vendor/spark.module.min.js"}}
+</script>
+</head>
+<body>
+<div id="top"><select id="homes" aria-label="Choose a home" hidden></select><button id="play" aria-pressed="false">Guided tour</button><button class="touch" id="fwd">Walk</button></div>
+<canvas id="map" aria-label="Floor plan. Click to go there."></canvas>
+<div id="hint">Drag to look. Walk with W A S D or arrow keys, Shift for faster. Click the floor or the map to go there.</div>
+<div id="credit" hidden></div>
+<div id="rooms" role="group" aria-label="Rooms"></div>
+<div id="fade"></div>
+<div id="msg" role="status"><h1 id="mt">House tour</h1><p id="mp">Loading</p><progress id="prog" max="1" value="0"></progress></div>
+<script type="module">
+import * as THREE from "three";
+import { SparkRenderer, SplatMesh } from "@sparkjsdev/spark";
+
+const $ = id => document.getElementById(id), V = THREE.Vector3, { clamp, lerp } = THREE.MathUtils;
+const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: "high-performance" });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+renderer.setClearColor(0x1b1f1d);
+renderer.domElement.id = "view";
+document.body.prepend(renderer.domElement);
+const world = new THREE.Scene(), cam = new THREE.PerspectiveCamera(65, 1, 0.05, 200);
+world.add(new SparkRenderer({ renderer }));
+const fit = () => { cam.aspect = innerWidth / innerHeight; cam.fov = cam.aspect < 1 ? 82 : 66; cam.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); };
+addEventListener("resize", fit); fit();
+
+let mesh, S, free, planImg, token = 0, yaw = 0, pitch = 0, tour = null, glide = null, bob = 0;
+const pos = new V(), vel = new THREE.Vector2(), keys = new Set();
+const angle = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
+
+// Walking map: one bit per 5 cm cell, made from the solid parts of the scan
+const cellOf = (x, z) => [Math.floor((x - S.walk.x) / S.walk.cell), Math.floor((z - S.walk.z) / S.walk.cell)];
+function isFree(x, z) {
+  const [i, j] = cellOf(x, z);
+  if (i < 0 || j < 0 || i >= S.walk.w || j >= S.walk.h) return false;
+  const k = j * S.walk.w + i; return (free[k >> 3] >> (k & 7)) & 1;
+}
+function nearestFree(x, z, max) {
+  if (isFree(x, z)) return [x, z];
+  for (let r = 0.05; r <= max; r += 0.05)
+    for (let a = 0; a < 6.28; a += 0.05 / r) { const u = x + Math.cos(a) * r, v = z + Math.sin(a) * r; if (isFree(u, v)) return [u, v]; }
+  return null;
+}
+function move(dx, dz) {           // slide along walls
+  const n = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 0.04)); dx /= n; dz /= n;
+  for (let k = 0; k < n; k++) {
+    if (isFree(pos.x + dx, pos.z + dz)) { pos.x += dx; pos.z += dz; }
+    else if (isFree(pos.x + dx, pos.z)) pos.x += dx;
+    else if (isFree(pos.x, pos.z + dz)) pos.z += dz;
+    else return false;
+  }
+  return true;
+}
+
+async function download(url) {
+  const r = await fetch(url);
+  if (!r.ok) throw Error(`${url} returned ${r.status}`);
+  const total = +r.headers.get("content-length"), parts = []; let got = 0;
+  for (const rd = r.body.getReader(); ;) {
+    const { done, value } = await rd.read();
+    if (done) break;
+    parts.push(value); got += value.length;
+    if (total) $("prog").value = got / total;
+    $("mp").textContent = `Loading ${(got / 1e6).toFixed(0)}${total ? ` of ${(total / 1e6).toFixed(0)}` : ""} MB`;
+  }
+  return new Uint8Array(await new Blob(parts).arrayBuffer());
+}
+
+async function open(item) {
+  const mine = ++token;
+  stop(); $("msg").hidden = false; $("prog").hidden = false; $("prog").value = 0; $("mt").textContent = item.title;
+  try {
+    const base = `scenes/${encodeURIComponent(item.name)}/`;
+    const s = await (await fetch(base + "scene.json", { cache: "no-cache" })).json();
+    const img = new Image(); img.src = base + s.plan.file;
+    const bytes = await download(base + s.file);
+    $("mp").textContent = "Preparing the home"; $("prog").removeAttribute("value");
+    const m = new SplatMesh({ fileBytes: bytes, fileName: s.file, extSplats: true, lod: true });
+    await m.initialized; await img.decode().catch(() => {});
+    if (mine !== token) return m.dispose();
+    if (mesh) { world.remove(mesh); mesh.dispose(); }
+    mesh = m; S = s; planImg = img;
+    free = Uint8Array.from(atob(s.walk.bits), c => c.charCodeAt(0));
+    new THREE.Matrix4().fromArray(s.matrix).decompose(mesh.position, mesh.quaternion, mesh.scale);
+    world.add(mesh);
+    $("rooms").replaceChildren(...s.stops.map(t => { const b = document.createElement("button"); b.textContent = t.label; b.onclick = () => { stop(); jump(t); }; return b; }));
+    $("credit").hidden = !s.credit;
+    if (s.credit) { const a = document.createElement("a"); a.textContent = s.credit; if (/^https:/.test(s.credit_url || "")) { a.href = s.credit_url; a.target = "_blank"; a.rel = "noopener"; } $("credit").replaceChildren(a); }
+    place(s.stops[0]); sizeMap(); $("msg").hidden = true;
+    history.replaceState(null, "", "#" + item.name);
+    setTimeout(() => $("hint").style.opacity = 0, 12000);
+  } catch (e) {
+    if (mine !== token) return;
+    console.error(e); $("prog").hidden = true; $("mp").textContent = "This home couldn't be loaded. Reload the page to try again.";
+  }
+}
+function place(t) { pos.set(t.x, S.eye, t.z); yaw = t.yaw; pitch = t.pitch; vel.set(0, 0); }
+function jump(t) { $("fade").style.opacity = 1; setTimeout(() => { place(t); $("fade").style.opacity = 0; }, 230); }
+
+function stop() { tour = null; glide = null; $("play").setAttribute("aria-pressed", false); $("play").textContent = "Guided tour"; }
+let resume = 0;
+$("play").onclick = () => {
+  if (tour !== null) { resume = tour; return stop(); }
+  const [x, z] = S.route[Math.floor(resume)] || S.route[0];
+  if (Math.hypot(x - pos.x, z - pos.z) > 0.5) { $("fade").style.opacity = 1; setTimeout(() => $("fade").style.opacity = 0, 230); }
+  glide = null; tour = resume; $("play").setAttribute("aria-pressed", true); $("play").textContent = "Pause tour";
+};
+
+// Look, and click the floor to go there
+const cv = renderer.domElement, ray = new THREE.Raycaster(); let drag = null;
+cv.onpointerdown = e => { drag = { x: e.clientX, y: e.clientY, d: 0 }; cv.setPointerCapture(e.pointerId); if (tour !== null) { resume = tour; stop(); } };
+cv.onpointermove = e => {
+  if (!drag) return;
+  const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.d += Math.abs(dx) + Math.abs(dy); drag.x = e.clientX; drag.y = e.clientY;
+  yaw += dx * 0.0038; pitch = clamp(pitch + dy * 0.0038, -1.35, 1.35);
+};
+cv.onpointerup = e => {
+  if (drag && drag.d < 6 && S) {
+    ray.setFromCamera(new THREE.Vector2(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2), cam);
+    const { origin: o, direction: d } = ray.ray;
+    if (d.y < -0.08) { const t = Math.min(-o.y / d.y, 6 / Math.hypot(d.x, d.z)); glide = new THREE.Vector2(o.x + d.x * t, o.z + d.z * t); }
+  }
+  drag = null;
+};
+cv.onpointercancel = () => drag = null;
+const MOVE = { KeyW: "f", ArrowUp: "f", KeyS: "b", ArrowDown: "b", KeyA: "l", KeyD: "r", ArrowLeft: "tl", ArrowRight: "tr", ShiftLeft: "x", ShiftRight: "x" };
+addEventListener("keydown", e => { const k = MOVE[e.code]; if (!k || e.ctrlKey || e.metaKey || e.target.tagName === "SELECT") return; keys.add(k); if (k !== "x") { if (tour !== null) { resume = tour; stop(); } glide = null; e.preventDefault(); } });
+addEventListener("keyup", e => keys.delete(MOVE[e.code]));
+addEventListener("blur", () => keys.clear());
+$("fwd").onpointerdown = () => { stop(); keys.add("f"); };
+$("fwd").onpointerup = $("fwd").onpointercancel = $("fwd").onpointerleave = () => keys.delete("f");
+
+// Floor plan
+const map = $("map"), mc = map.getContext("2d"); let mk = 1;
+function sizeMap() {
+  const w = map.clientWidth - 16, r = Math.min(devicePixelRatio, 2); mk = w / S.plan.w;
+  map.style.height = S.plan.h * mk + 16 + "px"; map.width = w * r; map.height = S.plan.h * mk * r; mc.setTransform(r, 0, 0, r, 0, 0);
+}
+addEventListener("resize", () => S && sizeMap());
+function drawMap() {
+  mc.clearRect(0, 0, map.width, map.height); mc.drawImage(planImg, 0, 0, S.plan.w * mk, S.plan.h * mk);
+  const x = (pos.x - S.walk.x) * mk, y = (pos.z - S.walk.z) * mk, a = Math.atan2(-Math.cos(yaw), -Math.sin(yaw));
+  mc.fillStyle = "#f2b84b66"; mc.beginPath(); mc.moveTo(x, y); mc.arc(x, y, 26, a - 0.55, a + 0.55); mc.fill();
+  mc.fillStyle = "#f2b84b"; mc.strokeStyle = "#1b1f1d"; mc.lineWidth = 2; mc.beginPath(); mc.arc(x, y, 6, 0, 7); mc.fill(); mc.stroke();
+}
+map.onclick = e => {
+  const b = map.getBoundingClientRect(), p = nearestFree(S.walk.x + (e.clientX - b.left - 8) / mk, S.walk.z + (e.clientY - b.top - 8) / mk, 1.5);
+  if (p) { stop(); jump({ x: p[0], z: p[1], yaw, pitch: -0.05 }); }
+};
+
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.1, (now - last) / 1000); last = now;
+  if (!mesh) return;
+  if (tour !== null) {
+    tour += dt / S.step;
+    const i = Math.floor(tour), a = S.route[i], b = S.route[i + 1];
+    if (!b) { resume = 0; stop(); } else {
+      const f = tour - i, k = 1 - Math.exp(-dt * 6);
+      pos.x = lerp(a[0], b[0], f); pos.z = lerp(a[1], b[1], f);
+      yaw += angle(yaw, a[2] + angle(a[2], b[2]) * f) * k; pitch += (lerp(a[3], b[3], f) - pitch) * k;
+    }
+  } else {
+    yaw += (keys.has("tl") - keys.has("tr")) * dt * 1.6;
+    let f = keys.has("f") - keys.has("b"), s = keys.has("r") - keys.has("l"), v = keys.has("x") ? 2.6 : 1.3, tx = 0, tz = 0;
+    if (f || s) { v /= Math.hypot(f, s); tx = (-Math.sin(yaw) * f + Math.cos(yaw) * s) * v; tz = (-Math.cos(yaw) * f - Math.sin(yaw) * s) * v; }
+    else if (glide) { const dx = glide.x - pos.x, dz = glide.y - pos.z, d = Math.hypot(dx, dz); if (d < 0.08) glide = null; else { v = Math.min(1.9, d * 2.5); tx = dx / d * v; tz = dz / d * v; } }
+    const k = 1 - Math.exp(-dt * 9); vel.x += (tx - vel.x) * k; vel.y += (tz - vel.y) * k;
+    if (vel.lengthSq() > 1e-5 && !move(vel.x * dt, vel.y * dt)) { glide = null; vel.set(0, 0); }
+  }
+  pos.y = S.eye; cam.position.copy(pos);
+  cam.rotation.set(pitch, yaw, 0, "YXZ");
+  renderer.render(world, cam); drawMap();
+}
+renderer.setAnimationLoop(frame);
+window.tourState = () => ({ x: pos.x, z: pos.z, yaw, pitch, touring: tour !== null, free: S && !!isFree(pos.x, pos.z) });
+
+try {
+  const items = await (await fetch("scenes/scenes.json", { cache: "no-cache" })).json();
+  if (!items.length) { $("prog").hidden = true; $("mp").textContent = "No homes yet. Run make_tour.py, then reload."; }
+  else {
+    if (items.length > 1) { $("homes").hidden = false; $("homes").append(...items.map(i => new Option(i.title, i.name))); $("homes").onchange = e => open(items.find(i => i.name === e.target.value)); }
+    const first = items.find(i => i.name === decodeURIComponent(location.hash.slice(1))) || items[0];
+    $("homes").value = first.name; open(first);
+  }
+} catch (e) { console.error(e); $("prog").hidden = true; $("mp").textContent = "The list of homes couldn't be loaded. Reload the page to try again."; }
+</script>
+</body>
+</html>
