@@ -18,3 +18,12 @@ __pycache__/
 !/model-comparison/repos/.gitkeep
 .lock
 .qlock
+
+/blender/tex/
+/blender/pylib/
+/blender/bake/
+/blender/web/
+/blender/r/
+/blender/home.blend*
+/blender/*.npz
+!/blender/cameras.npz

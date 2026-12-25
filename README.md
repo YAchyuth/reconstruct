@@ -3,15 +3,18 @@
 Turns photos of a home into a photorealistic 3D model you can walk through in a browser, and compares the methods for building it.
 
 - `docs/`: the walkthrough of a New York apartment (990 photos, 7 rooms, guided tour)
+- `docs/blender/`: the same apartment rebuilt in Blender, with a walkthrough of its own
 - `docs/compare/`: every method side by side, with a slider against the real photo
 - `model-comparison/`: the code and results behind that comparison
+- `blender/`: the Blender file and the scripts that build it
 
 ## See it
 
 - [Walk through the apartment](https://yachyuth.github.io/reconstruct/)
+- [Walk through the Blender version](https://yachyuth.github.io/reconstruct/blender/) and [compare it with the photos](https://yachyuth.github.io/reconstruct/blender/compare/)
 - [Compare the methods](https://yachyuth.github.io/reconstruct/compare/)
 
-The walkthrough is about a 70 MB download, so the first load can take a moment.
+The photo-based walkthrough is about a 70 MB download, so the first load can take a moment. The Blender version is about 15 MB.
 
 ## Results
 
@@ -54,6 +57,25 @@ feed-forward models cannot take 990 photos at once on 24 GB, so each ran on over
 `fuse.py` joins. That joining step was improved after seeing an early Depth Anything 3 score, then applied equally to all four.
 ALIKED + LightGlue compared fewer photo pairs than COLMAP and GLOMAP did.
 
+## Rebuilt in Blender
+
+The Blender version has the building and the furniture only. Rugs, books, pictures, electronics and other loose items are left out.
+Open `blender/apartment.blend` in Blender 5.2 to edit or render it. It has lights and 15 cameras placed where real photos were taken.
+
+- **Size.** Depth Anything 3 depth maps of 988 photos were fused into one mesh. The piano keyboard (1.22 m) set the scale, and the
+  doors then came out at the standard 2.03 m.
+- **Shape.** Walls, windows, trim and furniture are built by the scripts in `blender/` from sizes read off that mesh and the photos.
+- **Light.** Cycles bakes daylight and lamps into light maps, so the browser only has to draw them.
+
+Some parts are estimates: the backs of furniture, the inside of cabinets, and colors, which were matched by eye. The bathroom was barely
+photographed, so its door is closed.
+
+To build it again (needs Blender 5.2, an NVIDIA GPU, and Python with numpy, scipy, scikit-image and opencv-python):
+
+```bash
+BLENDER=/path/to/blender blender/make.sh
+```
+
 ## Build a home
 
 Needs Linux, an NVIDIA GPU with 24 GB, Python 3.10 and PyTorch 2.5.1 (CUDA 12.4) in a conda environment called `house-tour`.
@@ -93,5 +115,6 @@ python make_tour.py --data data/nyc --run runs/final --home homes/nyc.json --nam
 
 - Photos and scene: [Zip-NeRF dataset](https://smerf-3d.github.io/), Google Research, CC BY 4.0
 - Viewer: [Spark](https://github.com/sparkjsdev/spark) and [three.js](https://github.com/mrdoob/three.js), both MIT
+- Wood, fabric and leather scans in the Blender version: [Poly Haven](https://polyhaven.com/), CC0
 - Trainer: [gsplat](https://github.com/samuelm2/gsplat). Other methods are linked in `model-comparison/README.md`
 - The Depth Anything 3 Giant and Pi3X weights are for non-commercial use

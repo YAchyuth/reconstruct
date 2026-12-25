@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Real photos and the Blender model</title>
+<link rel="icon" href="data:,">
+<style>
+:root{--ink:#16211d;--dim:#55635d;--soft:#e8f1ed;--bar:#0f6b56;--line:#d5ddd9}
+*{box-sizing:border-box}body{margin:0;font:16px/1.5 system-ui,sans-serif;color:var(--ink);background:#fff}
+main{max-width:1160px;margin:0 auto;padding:28px 20px 48px}h1{font-size:34px;line-height:1.15;margin:0 0 6px;text-wrap:balance}p{margin:0 0 16px;color:var(--dim);max-width:70ch}a{color:var(--bar)}
+#box{position:relative;aspect-ratio:1114/634;border-radius:10px;overflow:hidden;background:var(--soft);touch-action:pan-y;cursor:ew-resize;user-select:none}
+#box img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none}#top{clip-path:inset(0 calc(100% - var(--x,50%)) 0 0)}
+#line{position:absolute;top:0;bottom:0;left:var(--x,50%);width:3px;margin-left:-1.5px;background:#fff;box-shadow:0 0 6px #0006}#line::after{content:"";position:absolute;top:50%;left:50%;width:34px;height:34px;margin:-17px;border-radius:50%;background:#fff;box-shadow:0 1px 6px #0006}
+.tag{position:absolute;top:10px;padding:5px 11px;border-radius:6px;background:#16211dd9;color:#fff;font-size:14px;font-weight:600}
+#thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:16px}#thumbs button{padding:0;border:0;background:none;cursor:pointer;text-align:left;font:inherit;font-size:14px;color:var(--ink);border-radius:8px}
+#thumbs img{display:block;width:100%;aspect-ratio:1114/634;object-fit:cover;border-radius:8px;margin-bottom:4px}#thumbs button[aria-current=true] img{outline:3px solid var(--bar);outline-offset:2px}
+button:focus-visible,a:focus-visible,#box:focus-visible{outline:3px solid var(--bar);outline-offset:3px}footer{margin-top:28px;font-size:14px;color:var(--dim)}
+</style>
+</head>
+<body>
+<main>
+<h1>Real photos and the Blender model</h1>
+<p>Both pictures are taken from the same spot. The model has the building and the furniture only, so rugs, books, pictures and other loose items are left out. <a href="../">Walk through the model</a></p>
+<div id="box" tabindex="0" role="slider" aria-label="Slide between the photo and the model" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50"><img id="under" alt="Blender model"><img id="top" alt="Real photo"><div id="line"></div><span class="tag" style="left:10px">Real photo</span><span class="tag" style="right:10px">Blender model</span></div>
+<div id="thumbs"></div>
+<footer>Photos: <a href="https://smerf-3d.github.io/">Zip-NeRF dataset</a>, Google Research, CC BY 4.0. Wood, fabric and leather textures start from <a href="https://polyhaven.com/">Poly Haven</a> scans, CC0.</footer>
+</main>
+<script>
+const V = [["240", "Living room"], ["340", "Living room, windows"], ["330", "Living room, sofa"], ["310", "Hall"], ["160", "Hall, armchair"], ["015", "Study"], ["020", "Study, desk"], ["550", "Bedroom"], ["440", "Bedroom, bed"], ["890", "Piano room"], ["955", "Piano"], ["620", "Kitchen"], ["710", "Kitchen, counter"], ["600", "Corridor"], ["730", "Dining table"]], $ = i => document.getElementById(i), box = $("box"); let x = 50;
+const set = v => { x = Math.max(0, Math.min(100, v)); box.style.setProperty("--x", x + "%"); box.setAttribute("aria-valuenow", Math.round(x)); };
+const show = i => { $("top").src = `photo/${V[i][0]}.jpg`; $("under").src = `model/${V[i][0]}.jpg`; [...$("thumbs").children].forEach((b, j) => b.setAttribute("aria-current", i === j)); };
+V.forEach(([n, t], i) => { const b = document.createElement("button"), m = new Image(); m.src = `model/${n}.jpg`; m.alt = ""; m.loading = "lazy"; b.append(m, t); b.onclick = () => { show(i); box.scrollIntoView({ block: "nearest", behavior: "smooth" }); }; $("thumbs").append(b); });
+const at = e => { const r = box.getBoundingClientRect(); set((e.clientX - r.left) / r.width * 100); };
+box.onpointerdown = e => { box.setPointerCapture(e.pointerId); at(e); }; box.onpointermove = e => { if (e.buttons) at(e); };
+box.onkeydown = e => { const d = { ArrowLeft: -4, ArrowRight: 4 }[e.key]; if (d) { set(x + d); e.preventDefault(); } };
+show(0); set(50);
+</script>
+</body>
+</html>

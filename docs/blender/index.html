@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Apartment rebuilt in Blender</title>
+<link rel="icon" href="data:,">
+<style>
+:root{color-scheme:dark;--bg:#1b1f1d;--panel:#1b1f1de8;--ink:#f6f5f1;--dim:#bfc4bd;--go:#f2b84b}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;overflow:hidden;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif}
+#view{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}#view:active{cursor:grabbing}
+button,.btn{font:inherit;color:var(--ink);background:var(--panel);border:0;border-radius:8px;min-height:44px;padding:0 16px;cursor:pointer;white-space:nowrap;text-decoration:none;display:inline-flex;align-items:center}
+button:hover,.btn:hover{background:#38403b}button:focus-visible,.btn:focus-visible,canvas:focus-visible{outline:3px solid var(--go);outline-offset:2px}
+button[aria-pressed=true]{background:var(--go);color:#1b1f1d}
+#top{position:fixed;left:16px;top:16px;display:flex;gap:8px;align-items:center}
+#rooms{position:fixed;left:12px;right:12px;bottom:12px;display:flex;gap:8px;overflow-x:auto;padding:4px;scrollbar-width:none}#rooms button{flex:none}
+#map{position:fixed;right:16px;top:16px;width:clamp(150px,27vw,300px);background:var(--panel);border-radius:10px;padding:8px;cursor:crosshair;display:block}
+#hint,#credit{position:fixed;font-size:14px;color:var(--dim);background:var(--panel);border-radius:8px;padding:8px 12px}
+#hint{left:16px;bottom:72px;transition:opacity .6s}#credit{right:16px;bottom:72px;font-size:13px;padding:5px 10px}#credit a{color:inherit}
+#msg{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:14px;padding:24px;text-align:center;background:var(--bg)}
+#msg h1{font-size:34px;line-height:1.1;margin:0;text-wrap:balance}#msg p{margin:0;max-width:46ch;color:var(--dim)}
+#fade{position:fixed;inset:0;background:var(--bg);opacity:0;pointer-events:none;transition:opacity .22s}
+progress{width:min(300px,70vw);accent-color:var(--go)}
+[hidden]{display:none!important}
+.touch{display:none;touch-action:none;user-select:none;-webkit-user-select:none}
+@media(pointer:coarse){.touch{display:inline-flex}}
+@media(max-width:1250px){#hint{bottom:112px}}
+@media(max-width:640px){#credit{left:16px;right:auto}#hint{bottom:128px}#top{flex-wrap:wrap;max-width:50vw}}
+</style>
+<script type="importmap">
+{"imports":{"three":"../vendor/three.module.min.js","three/addons/":"../vendor/addons/"}}
+</script>
+</head>
+<body>
+<div id="top"><button id="play" aria-pressed="false">Guided tour</button><a class="btn" href="compare/">Compare with photos</a><button class="touch" id="fwd">Walk</button></div>
+<canvas id="map" aria-label="Floor plan. Click to go there."></canvas>
+<div id="hint">Drag to look. Walk with W A S D or arrow keys, Shift for faster. Click the floor or the map to go there.</div>
+<div id="credit"><a href="../">See the photo-based tour</a></div>
+<div id="rooms" role="group" aria-label="Rooms"></div>
+<div id="fade"></div>
+<div id="msg" role="status"><h1>Apartment rebuilt in Blender</h1><p id="mp">Loading</p><progress id="prog" max="1" value="0"></progress></div>
+<script type="module">
+import * as THREE from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
+
+const $ = id => document.getElementById(id), V = THREE.Vector3, { clamp, lerp } = THREE.MathUtils;
+const fail = (t, e) => { $("prog").hidden = true; $("mp").textContent = t; throw e; };
+let renderer;
+try { renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" }); }
+catch (e) { fail("This browser can't show 3D graphics. Turn on hardware acceleration in its settings, or try another browser.", e); }
+const phone = matchMedia("(pointer:coarse)").matches;
+renderer.setPixelRatio(Math.min(devicePixelRatio, phone ? 1.5 : 2));
+renderer.toneMapping = THREE.NeutralToneMapping;
+renderer.domElement.id = "view";
+document.body.prepend(renderer.domElement);
+const world = new THREE.Scene(), cam = new THREE.PerspectiveCamera(65, 1, 0.05, 200);
+const fit = () => { cam.aspect = innerWidth / innerHeight; cam.fov = cam.aspect < 1 ? 82 : 66; cam.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); };
+addEventListener("resize", fit); fit();
+
+// Loading, with one progress bar for all files
+const seen = {}; let total = 1;
+async function bytes(url) {
+  const r = await fetch(url); if (!r.ok) throw Error(`${url} returned ${r.status}`);
+  const parts = []; seen[url] = 0;
+  for (const rd = r.body.getReader(); ;) {
+    const { done, value } = await rd.read(); if (done) break;
+    parts.push(value); seen[url] += value.length;
+    const got = Object.values(seen).reduce((a, b) => a + b, 0); $("prog").value = Math.min(1, got / total); $("mp").textContent = `Loading ${(got / 1e6).toFixed(0)} of ${(total / 1e6).toFixed(0)} MB`;
+  }
+  return new Blob(parts);
+}
+
+let S, free, plan, yaw = 0, pitch = 0, tour = null, glide = null, bob = 0;
+const pos = new V(), vel = new THREE.Vector2(), keys = new Set();
+const angle = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
+
+// Baked light: 8-bit WebP that stores (value / range) ^ (1 / 2.2)
+async function lightMap(name) {
+  const cap = Math.min(phone ? 2048 : 4096, renderer.capabilities.maxTextureSize), blob = await bytes(`light_${name}.webp`);
+  let im = await createImageBitmap(blob, { premultiplyAlpha: "none", colorSpaceConversion: "none" });
+  if (im.width > cap) im = await createImageBitmap(im, { resizeWidth: cap, resizeHeight: cap, resizeQuality: "high" });
+  const t = new THREE.Texture(im); t.flipY = false; t.channel = 1; t.colorSpace = THREE.NoColorSpace; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 4; t.needsUpdate = true;
+  return t;
+}
+async function probe(name) {
+  const im = await createImageBitmap(await bytes(`probe_${name}.webp`)), c = new OffscreenCanvas(im.width, im.height), g = c.getContext("2d"); g.drawImage(im, 0, 0);
+  const d = g.getImageData(0, 0, im.width, im.height).data, f = new Uint16Array(d.length), lut = Array.from({ length: 256 }, (_, i) => THREE.DataUtils.toHalfFloat(S.range * (i / 255) ** 2.2)), one = THREE.DataUtils.toHalfFloat(1), w = im.width * 4;
+  for (let y = 0; y < im.height; y++) for (let x = 0; x < w; x++) f[(im.height - 1 - y) * w + x] = x % 4 === 3 ? one : lut[d[y * w + x]];
+  const t = new THREE.DataTexture(f, im.width, im.height, THREE.RGBAFormat, THREE.HalfFloatType); t.mapping = THREE.EquirectangularReflectionMapping; t.minFilter = t.magFilter = THREE.LinearFilter; t.wrapS = THREE.RepeatWrapping; t.needsUpdate = true;
+  const p = new THREE.PMREMGenerator(renderer), e = p.fromEquirectangular(t).texture; t.dispose(); p.dispose(); return e;
+}
+function finish(m, room, light, env) {          // light comes from the maps; the panorama only adds reflections, corrected for the room's shape
+  const k = new THREE.MeshStandardMaterial({ name: m.name, map: m.map, color: m.color, roughness: m.roughness, metalness: m.metalness, emissive: m.emissive, emissiveIntensity: m.emissiveIntensity, lightMap: light, lightMapIntensity: S.range * Math.PI, envMap: env, side: m.side, transparent: m.transparent, opacity: m.opacity });
+  if (k.map) { k.map.anisotropy = 8; k.map.wrapS = k.map.wrapT = THREE.RepeatWrapping; }
+  const u = { bLo: { value: new V(...room.lo) }, bHi: { value: new V(...room.hi) }, bC: { value: new V(...room.at) } };
+  k.onBeforeCompile = s => {
+    Object.assign(s.uniforms, u);
+    s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vWP;").replace("#include <project_vertex>", "#include <project_vertex>\nvWP = (modelMatrix * vec4(transformed, 1.)).xyz;");
+    s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vWP; uniform vec3 bLo, bHi, bC;")
+      .replace("#include <envmap_physical_pars_fragment>", THREE.ShaderChunk.envmap_physical_pars_fragment.replace("vec4 envMapColor = textureCubeUV( envMap, envMapRotation * reflectVec, roughness );",
+        "vec3 out3 = max(max(bLo - vWP, vWP - bHi), 0.); float near = 1. - smoothstep(.1, .5, max(out3.x, out3.z)); vec3 wp = clamp(vWP, bLo + .02, bHi - .02), far = max((bHi - wp) / reflectVec, (bLo - wp) / reflectVec); reflectVec = mix(reflectVec, normalize(wp + reflectVec * max(.01, min(min(far.x, far.y), far.z)) - bC), near);\nvec4 envMapColor = textureCubeUV( envMap, envMapRotation * normalize(reflectVec), roughness );"))
+      .replace("#include <lights_fragment_maps>", THREE.ShaderChunk.lights_fragment_maps.replace("vec3 lightMapIrradiance = lightMapTexel.rgb * lightMapIntensity;", "vec3 lightMapIrradiance = pow(lightMapTexel.rgb, vec3(2.2)) * lightMapIntensity;").replace("iblIrradiance += getIBLIrradiance( geometryNormal );", "")
+        .replace("radiance += getIBLRadiance(", "radiance += clamp(dot(lightMapIrradiance, vec3(.3, .6, .1)) * .7, metalnessFactor > .5 ? 1. : .1, 1.) * getIBLRadiance("));       // dim corners reflect less
+  };
+  k.customProgramCacheKey = () => "baked"; return k;
+}
+
+function cellOf(x, z) { return [Math.floor((x - S.walk.x) / S.walk.cell), Math.floor((-z - S.walk.y) / S.walk.cell)]; }
+function isFree(x, z) { const [i, j] = cellOf(x, z); if (i < 0 || j < 0 || i >= S.walk.w || j >= S.walk.h) return false; const k = j * S.walk.w + i; return (free[k >> 3] >> (k & 7)) & 1; }
+function nearestFree(x, z, max) {
+  if (isFree(x, z)) return [x, z];
+  for (let r = 0.05; r <= max; r += 0.05) for (let a = 0; a < 6.28; a += 0.05 / r) { const u = x + Math.cos(a) * r, v = z + Math.sin(a) * r; if (isFree(u, v)) return [u, v]; }
+  return null;
+}
+function move(dx, dz) {           // slide along walls
+  const n = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 0.04)); dx /= n; dz /= n;
+  for (let k = 0; k < n; k++) {
+    if (isFree(pos.x + dx, pos.z + dz)) { pos.x += dx; pos.z += dz; }
+    else if (isFree(pos.x + dx, pos.z)) pos.x += dx;
+    else if (isFree(pos.x, pos.z + dz)) pos.z += dz;
+    else return false;
+  }
+  return true;
+}
+function place(t) { pos.set(t.x, S.eye, t.z); yaw = t.yaw; pitch = t.pitch; vel.set(0, 0); }
+function jump(t) { $("fade").style.opacity = 1; setTimeout(() => { place(t); $("fade").style.opacity = 0; }, 230); }
+function stop() { tour = null; glide = null; $("play").setAttribute("aria-pressed", false); $("play").textContent = "Guided tour"; }
+let resume = 0;
+$("play").onclick = () => {
+  if (!S) return;
+  if (tour !== null) { resume = tour; return stop(); }
+  const [x, z] = S.route[Math.floor(resume)] || S.route[0];
+  if (Math.hypot(x - pos.x, z - pos.z) > 0.5) { $("fade").style.opacity = 1; setTimeout(() => $("fade").style.opacity = 0, 230); }
+  glide = null; tour = resume; $("play").setAttribute("aria-pressed", true); $("play").textContent = "Pause tour";
+};
+
+// Look, and click the floor to go there
+const cv = renderer.domElement, ray = new THREE.Raycaster(); let drag = null;
+cv.onpointerdown = e => { drag = { x: e.clientX, y: e.clientY, d: 0 }; cv.setPointerCapture(e.pointerId); if (tour !== null) { resume = tour; stop(); } };
+cv.onpointermove = e => {
+  if (!drag) return;
+  const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.d += Math.abs(dx) + Math.abs(dy); drag.x = e.clientX; drag.y = e.clientY;
+  yaw += dx * 0.0038; pitch = clamp(pitch + dy * 0.0038, -1.35, 1.35);
+};
+cv.onpointerup = e => {
+  if (drag && drag.d < 6 && S) {
+    ray.setFromCamera(new THREE.Vector2(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2), cam);
+    const { origin: o, direction: d } = ray.ray;
+    if (d.y < -0.08) { const t = Math.min(-o.y / d.y, 6 / Math.hypot(d.x, d.z)); glide = new THREE.Vector2(o.x + d.x * t, o.z + d.z * t); }
+  }
+  drag = null;
+};
+cv.onpointercancel = () => drag = null;
+const MOVE = { KeyW: "f", ArrowUp: "f", KeyS: "b", ArrowDown: "b", KeyA: "l", KeyD: "r", ArrowLeft: "tl", ArrowRight: "tr", ShiftLeft: "x", ShiftRight: "x" };
+addEventListener("keydown", e => { const k = MOVE[e.code]; if (!k || e.ctrlKey || e.metaKey) return; keys.add(k); if (k !== "x") { if (tour !== null) { resume = tour; stop(); } glide = null; e.preventDefault(); } });
+addEventListener("keyup", e => keys.delete(MOVE[e.code]));
+addEventListener("blur", () => keys.clear());
+$("fwd").onpointerdown = () => { stop(); keys.add("f"); };
+$("fwd").onpointerup = $("fwd").onpointercancel = $("fwd").onpointerleave = () => keys.delete("f");
+
+// Floor plan
+const map = $("map"), mc = map.getContext("2d"); let mk = 1;
+function sizeMap() {
+  const w = map.clientWidth - 16, r = Math.min(devicePixelRatio, 2), h = S.walk.h * S.walk.cell; mk = w / (S.walk.w * S.walk.cell);
+  map.style.height = h * mk + 16 + "px"; map.width = w * r; map.height = h * mk * r; mc.setTransform(r, 0, 0, r, 0, 0);
+}
+addEventListener("resize", () => S && sizeMap());
+function drawMap() {
+  const w = S.walk.w * S.walk.cell * mk, h = S.walk.h * S.walk.cell * mk; mc.clearRect(0, 0, w, h); mc.drawImage(plan, 0, 0, w, h);
+  const x = (pos.x - S.walk.x) * mk, y = h - (-pos.z - S.walk.y) * mk, a = Math.atan2(-Math.cos(yaw), -Math.sin(yaw));
+  mc.fillStyle = "#f2b84b66"; mc.beginPath(); mc.moveTo(x, y); mc.arc(x, y, 26, a - 0.55, a + 0.55); mc.fill();
+  mc.fillStyle = "#f2b84b"; mc.strokeStyle = "#1b1f1d"; mc.lineWidth = 2; mc.beginPath(); mc.arc(x, y, 6, 0, 7); mc.fill(); mc.stroke();
+}
+map.onclick = e => {
+  if (!S) return;
+  const b = map.getBoundingClientRect(), p = nearestFree(S.walk.x + (e.clientX - b.left - 8) / mk, -(S.walk.y + S.walk.h * S.walk.cell - (e.clientY - b.top - 8) / mk), 1.5);
+  if (p) { stop(); jump({ x: p[0], z: p[1], yaw, pitch: -0.05 }); }
+};
+
+let last = performance.now(), ready = false;
+function frame(now) {
+  const dt = Math.min(0.1, (now - last) / 1000); last = now;
+  if (!ready) return;
+  if (tour !== null) {
+    tour += dt / S.step;
+    const i = Math.floor(tour), a = S.route[i], b = S.route[i + 1];
+    if (!b) { resume = 0; stop(); } else {
+      const f = tour - i, k = 1 - Math.exp(-dt * 6);
+      pos.x = lerp(a[0], b[0], f); pos.z = lerp(a[1], b[1], f);
+      yaw += angle(yaw, a[2] + angle(a[2], b[2]) * f) * k; pitch += (lerp(a[3], b[3], f) - pitch) * k;
+    }
+  } else {
+    yaw += (keys.has("tl") - keys.has("tr")) * dt * 1.6;
+    let f = keys.has("f") - keys.has("b"), s = keys.has("r") - keys.has("l"), v = keys.has("x") ? 2.6 : 1.3, tx = 0, tz = 0;
+    if (f || s) { v /= Math.hypot(f, s); tx = (-Math.sin(yaw) * f + Math.cos(yaw) * s) * v; tz = (-Math.cos(yaw) * f - Math.sin(yaw) * s) * v; }
+    else if (glide) { const dx = glide.x - pos.x, dz = glide.y - pos.z, d = Math.hypot(dx, dz); if (d < 0.08) glide = null; else { v = Math.min(1.9, d * 2.5); tx = dx / d * v; tz = dz / d * v; } }
+    const k = 1 - Math.exp(-dt * 9); vel.x += (tx - vel.x) * k; vel.y += (tz - vel.y) * k;
+    if (vel.lengthSq() > 1e-5 && !move(vel.x * dt, vel.y * dt)) { glide = null; vel.set(0, 0); }
+  }
+  pos.y = S.eye; cam.position.copy(pos);
+  cam.rotation.set(pitch, yaw, 0, "YXZ");
+  renderer.render(world, cam); drawMap();
+}
+window.tourState = () => ({ x: pos.x, z: pos.z, yaw, pitch, touring: tour !== null, ready, free: S && !!isFree(pos.x, pos.z), calls: renderer.info.render.calls, triangles: renderer.info.render.triangles });
+window.look = (x, z, y, p) => { stop(); place({ x, z, yaw: y, pitch: p }); };
+
+try {
+  S = await (await fetch("scene.json", { cache: "no-cache" })).json(); total = S.bytes; free = Uint8Array.from(atob(S.walk.bits), c => c.charCodeAt(0));
+  const rooms = Object.keys(S.rooms), loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  const [glb, planBlob, ...rest] = await Promise.all([bytes("apartment.glb"), bytes("plan.webp"), ...rooms.map(lightMap), ...Object.keys(S.probes).map(probe)]);
+  $("mp").textContent = "Preparing the rooms"; $("prog").removeAttribute("value");
+  plan = await createImageBitmap(planBlob);
+  const lights = Object.fromEntries(rooms.map((r, i) => [r, rest[i]])), envs = Object.fromEntries(Object.keys(S.probes).map((r, i) => [r, rest[rooms.length + i]]));
+  const g = await loader.parseAsync(await glb.arrayBuffer(), ""), made = {};
+  g.scene.updateMatrixWorld(true);
+  g.scene.traverse(o => {
+    if (!o.isMesh) return;
+    const n = [o.name, o.parent?.name || ""].map(s => s.toLowerCase().replace(/^room[ _]/, "=")), r = rooms.find(r => n.some(s => s.startsWith("=" + r)));
+    if (!r) { o.material = made.glass ||= new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: .05, roughness: 0, metalness: 0, envMap: envs.living, depthWrite: false }); o.renderOrder = 2; return; }
+    const m = o.material; o.material = made[r + m.name] ||= finish(m, S.probes[r], lights[r], envs[r]);
+  });
+  world.add(g.scene);
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(90, 24, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, vertexShader: "varying float h; void main(){ h = normalize(position).y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }", fragmentShader: "varying float h; void main(){ gl_FragColor = vec4(mix(vec3(.965,.972,.97), mix(vec3(1.), vec3(.88,.94,1.), smoothstep(.15,.8,h)), smoothstep(-.35,.05,h)), 1.); }" })); world.add(sky);
+  renderer.toneMappingExposure = S.exposure;
+  $("rooms").replaceChildren(...S.stops.map(t => { const b = document.createElement("button"); b.textContent = t.label; b.onclick = () => { stop(); jump(t); }; return b; }));
+  place(S.stops.find(t => t.label === decodeURIComponent(location.hash.slice(1))) || S.stops[0]); sizeMap(); pos.y = S.eye; cam.position.copy(pos); renderer.compile(world, cam);
+  ready = true; $("msg").hidden = true; setTimeout(() => $("hint").style.opacity = 0, 12000);
+} catch (e) { fail("The apartment couldn't be loaded. Reload the page to try again.", e); }
+renderer.setAnimationLoop(frame);
+</script>
+</body>
+</html>
