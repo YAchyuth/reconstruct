@@ -17,7 +17,7 @@ def image_path(n, half=True):
 
 
 def reference():
-    """(names, c2w [N,4,4] in metres, K at half size, (w,h))"""
+    """(names, c2w [N,4,4] in meters, K at half size, (w,h))"""
     from datasets.colmap import Parser
     p = Parser(str(DATA), factor=2, normalize=True, test_every=8)
     return p.image_names, p.camtoworlds, list(p.Ks_dict.values())[0], list(p.imsize_dict.values())[0]

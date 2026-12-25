@@ -9,7 +9,7 @@ Turns photos of a home into a photorealistic 3D model you can walk through in a 
 ## See it
 
 ```bash
-git clone git@github.com:YAchyuth/whole-house-tour.git && cd whole-house-tour
+git clone https://github.com/YAchyuth/reconstruct.git && cd reconstruct
 python3 -m http.server 8080 --bind 127.0.0.1 -d docs
 ```
 
@@ -51,7 +51,7 @@ Rows named "... cameras + 3DGS" worked out the camera positions themselves. All 
 | VGGT | 8.3 cm | 19% | 3 min |
 | MapAnything | 10.2 cm | 18% | 3 min |
 
-Limits: this is one apartment. The reference cameras came from COLMAP, which favours COLMAP-style methods. The four
+Limits: this is one apartment. The reference cameras came from COLMAP, which favors COLMAP-style methods. The four
 feed-forward models cannot take 990 photos at once on 24 GB, so each ran on overlapping groups of 64 photos that
 `fuse.py` joins. That joining step was improved after seeing an early Depth Anything 3 score, then applied equally to all four.
 ALIKED + LightGlue compared fewer photo pairs than COLMAP and GLOMAP did.

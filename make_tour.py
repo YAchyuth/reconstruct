@@ -17,7 +17,7 @@ from skimage.graph import route_through_array
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT / "gsplat/examples"))
 Y = np.array([0, 1.0, 0])
-CELL = 0.05            # metres per cell of the walking map
+CELL = 0.05            # meters per cell of the walking map
 BODY = 0.20            # keep this far from walls and furniture
 
 
@@ -67,7 +67,7 @@ def main():
     ap.add_argument("--run", required=True)
     ap.add_argument("--home", required=True)
     ap.add_argument("--name", required=True)
-    ap.add_argument("--camera-height", type=float, default=1.5, help="how high the camera was held, in metres; sets the scale")
+    ap.add_argument("--camera-height", type=float, default=1.5, help="how high the camera was held, in meters; sets the scale")
     ap.add_argument("--prune", type=int, default=8, help="drop splats fainter than this (0-255)")
     a = ap.parse_args()
     home, run = json.loads(Path(a.home).read_text()), Path(a.run)
@@ -82,7 +82,7 @@ def main():
     r = rotation(up, Y)
     cams, look = c2w[:, :3, 3] @ r.T, c2w[:, :3, 2] @ r.T
     scale = a.camera_height / float(np.median(cams[:, 1]) - floor)
-    m = np.eye(4)                                   # trained units -> metres, floor at 0, y up
+    m = np.eye(4)                                   # trained units -> meters, floor at 0, y up
     m[:3, :3] = r * scale
     m[1, 3] = -floor * scale
     cams = cams * scale + m[:3, 3]
