@@ -44,7 +44,9 @@ import * as THREE from "three";
 import { SparkRenderer, SplatMesh } from "@sparkjsdev/spark";
 
 const $ = id => document.getElementById(id), V = THREE.Vector3, { clamp, lerp } = THREE.MathUtils;
-const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: "high-performance" });
+let renderer;
+try { renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: "high-performance" }); }
+catch (e) { $("prog").hidden = true; $("mp").textContent = "This browser can't show 3D graphics. Turn on hardware acceleration in its settings, or try another browser."; throw e; }
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
 renderer.setClearColor(0x1b1f1d);
 renderer.domElement.id = "view";
