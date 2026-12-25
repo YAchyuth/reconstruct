@@ -14,7 +14,7 @@ button,select{font:inherit;color:var(--ink);background:var(--panel);border:0;bor
 button:hover{background:#38403b}button:focus-visible,canvas:focus-visible,select:focus-visible{outline:3px solid var(--go);outline-offset:2px}
 button[aria-pressed=true],button[aria-current=true]{background:var(--go);color:#1b1f1d}
 #top{position:fixed;left:16px;top:16px;display:flex;gap:8px;align-items:center}
-#rooms{position:fixed;left:12px;right:12px;bottom:12px;display:flex;gap:8px;overflow-x:auto;padding:4px;scrollbar-width:none}
+#rooms{position:fixed;left:12px;right:12px;bottom:12px;display:flex;gap:8px;overflow-x:auto;padding:4px;scrollbar-width:none}#rooms button{flex:none}
 #map{position:fixed;right:16px;top:16px;width:clamp(130px,26vw,270px);background:var(--panel);border-radius:10px;padding:8px;cursor:crosshair;display:block}
 #hint,#credit{position:fixed;font-size:14px;color:var(--dim);background:var(--panel);border-radius:8px;padding:8px 12px}
 #hint{left:16px;bottom:72px;transition:opacity .6s}#credit{right:16px;bottom:72px;font-size:13px;padding:5px 10px}#credit a{color:inherit}
