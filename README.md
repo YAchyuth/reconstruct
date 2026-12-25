@@ -8,12 +8,10 @@ Turns photos of a home into a photorealistic 3D model you can walk through in a 
 
 ## See it
 
-```bash
-git clone https://github.com/YAchyuth/reconstruct.git && cd reconstruct
-python3 -m http.server 8080 --bind 127.0.0.1 -d docs
-```
+- [Walk through the apartment](https://yachyuth.github.io/reconstruct/)
+- [Compare the methods](https://yachyuth.github.io/reconstruct/compare/)
 
-Open http://localhost:8080 for the walkthrough and http://localhost:8080/compare/ for the comparison.
+The walkthrough is about a 70 MB download, so the first load can take a moment.
 
 ## Results
 
